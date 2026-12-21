@@ -524,8 +524,6 @@
       flex: 0 0 30px;
       display: grid;
       place-items: center;
-      border-radius: 8px;
-      background: #f2f4f6;
       color: #4e545d;
       font: 750 11px/1 "Geist Mono", monospace;
     }
@@ -1783,7 +1781,6 @@
     }
 
     .agent-icon {
-      background: #f2f4f6;
       color: #555;
     }
 
@@ -2218,7 +2215,6 @@
     .badge { background: var(--neutral-fill); color: var(--muted); }
     .drawer-label, .agent-name > span, .agent-origin, .more-button, .life-step, .life-arrow { color: var(--muted); }
     .agent-card { background: var(--card-bg); }
-    .agent-icon { background: var(--surface-raised); }
     .agent-icon, .menu-action, .toggle-identity .lucide, .drawer-host-action { color: var(--ink); }
     .scan-button, .install-row .secondary-button, .drawer-host-action { background: var(--control-fill); color: var(--control-ink); border-color: var(--control-line); }
     .segmented { background: var(--segment-bg); }
@@ -2576,7 +2572,6 @@
       font-weight: 700;
     }
     .agent-recovery-notice-count {
-      color: var(--accent);
       font-size: 13px;
       font-style: normal;
       line-height: 1;
@@ -2875,15 +2870,14 @@
       place-items: center;
       flex: 0 0 28px;
       overflow: hidden;
-      border: 1px solid var(--line-strong);
       border-radius: 7px;
-      background: var(--surface);
       color: var(--muted);
       font: 700 10px/1 "Geist Mono", monospace;
     }
     .plugin-catalog-icon img,
     .plugin-catalog-icon .agent-brand-fallback { grid-area: 1 / 1; }
-    .plugin-catalog-icon img { width: 100%; height: 100%; object-fit: contain; background: var(--surface); }
+    .plugin-catalog-icon img { width: 100%; height: 100%; object-fit: contain; }
+    .plugin-catalog-icon:has(img) .agent-brand-fallback { display: none; }
     .plugin-catalog-name {
       min-width: 0;
       flex: 1;

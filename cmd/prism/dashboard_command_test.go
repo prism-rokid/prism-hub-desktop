@@ -2075,7 +2075,7 @@ func TestDashboardLoginManagerPasswordLoginUsesDirectBind(t *testing.T) {
 		t.Fatalf("password login: %v", err)
 	}
 	state, err := readDaemonRuntimeState(statePath)
-	if err != nil || state.ConnectionState != "disconnected" {
+	if err != nil || state == nil || state.ConnectionState != "disconnected" {
 		t.Fatalf("unexpected post-login connection state: %+v, %v", state, err)
 	}
 	if payload["approved"] != true {
