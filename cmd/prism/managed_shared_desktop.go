@@ -241,13 +241,24 @@ func (agent *sharedDesktopAgent) appPath(cfg *bridgeconfig.Config) string {
 }
 
 func desktopHostProcessStart(ctx context.Context, pid int) string {
-	command := exec.CommandContext(ctx, "/bin/ps", "-p", strconv.Itoa(pid), "-o", "lstart=")
+	command := exec.CommandContext(ctx, "/bin/ps", "-p", strconv.Itoa(pid), "-o", "state=,lstart=")
 	command.Env = append(os.Environ(), "LC_ALL=C")
 	output, err := command.Output()
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(string(output))
+	return liveDesktopHostStart(string(output))
+}
+
+func liveDesktopHostStart(output string) string {
+	// A zombie still reports its original start time until its parent reaps
+	// it. Keep lstart's internal padding intact for existing window records.
+	line := strings.TrimSpace(output)
+	separator := strings.IndexAny(line, " \t")
+	if separator < 0 || strings.HasPrefix(line, "Z") {
+		return ""
+	}
+	return strings.TrimSpace(line[separator:])
 }
 
 func findDesktopHost(ctx context.Context, appPath string) (int, error) {
@@ -311,8 +322,12 @@ func readDesktopHostTargets(ctx context.Context, origin string) ([]desktopHostTa
 	return targets, err
 }
 
+func desktopHostListeners(ctx context.Context, pid int) ([]byte, error) {
+	return exec.CommandContext(ctx, "/usr/sbin/lsof", "-nP", "-a", "-p", strconv.Itoa(pid), "-iTCP", "-sTCP:LISTEN").Output()
+}
+
 func findDesktopHostCDP(ctx context.Context, pid int) (string, error) {
-	output, err := exec.CommandContext(ctx, "/usr/sbin/lsof", "-nP", "-a", "-p", strconv.Itoa(pid), "-iTCP", "-sTCP:LISTEN").Output()
+	output, err := desktopHostListeners(ctx, pid)
 	if err != nil {
 		return "", err
 	}
@@ -334,6 +349,37 @@ func findDesktopHostCDP(ctx context.Context, pid int) (string, error) {
 		}
 	}
 	return selected, nil
+}
+
+// Missing argv (including ps's "(name)" fallback) is inconclusive. Check
+// the port switch independently of Prism's exact profile/argument order.
+func desktopHostMissingDebugPort(command string) bool {
+	command = strings.TrimSpace(command)
+	return command != "" && !strings.HasPrefix(command, "(") && !strings.Contains(command, "--remote-debugging-port")
+}
+
+// An update can relaunch ChatGPT without its debugging switch. Never spend
+// the shared lock's entire wait window on that process, as Codex needs the
+// same lock to rehost it. Preserve manual CDP and slow managed launches.
+func desktopHostNeedsRehost(ctx context.Context, pid int, appPath string) bool {
+	ctx, cancel := context.WithTimeout(ctx, 400*time.Millisecond)
+	defer cancel()
+	start := desktopHostProcessStart(ctx, pid)
+	if start == "" {
+		return false
+	}
+	args, err := exec.CommandContext(ctx, "/bin/ps", "-ww", "-p", strconv.Itoa(pid), "-o", "command=").Output()
+	if err != nil || !desktopHostMissingDebugPort(string(args)) {
+		return false
+	}
+	// Only lsof's empty selection (status 1, no output or diagnostic) proves
+	// there is no listener. A CDP endpoint can exist before its page is ready.
+	output, err := desktopHostListeners(ctx, pid)
+	if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 1 || len(output) != 0 || len(exit.Stderr) != 0 {
+		return false
+	}
+	return desktopHostProcessStart(ctx, pid) == start &&
+		desktopHostNativeProcessPath(pid) == appPath && ctx.Err() == nil
 }
 
 func (target desktopHostTarget) workspace() bool {
@@ -445,10 +491,6 @@ func (agent *sharedDesktopAgent) bindWindow(ctx context.Context, cfg *bridgeconf
 	if appPath == "" {
 		return sharedDesktopLease{}, errors.New("ChatGPT.app was not found")
 	}
-	dir, err := desktopHostRuntimeDirectory()
-	if err != nil {
-		return sharedDesktopLease{}, err
-	}
 	service := currentDashboardRuntimePlugins()
 	if service == nil {
 		return sharedDesktopLease{}, errors.New("plugin runtime unavailable")
@@ -467,6 +509,14 @@ func (agent *sharedDesktopAgent) bindWindow(ctx context.Context, cfg *bridgeconf
 	controller, ok := adapter.(pluginruntime.SessionController)
 	if !ok {
 		return sharedDesktopLease{}, errors.New("installed plugin does not support shared window binding")
+	}
+	return agent.bindHost(ctx, cfg, attachOnly, appPath, controller)
+}
+
+func (agent *sharedDesktopAgent) bindHost(ctx context.Context, cfg *bridgeconfig.Config, attachOnly bool, appPath string, controller pluginruntime.SessionController) (sharedDesktopLease, error) {
+	dir, err := desktopHostRuntimeDirectory()
+	if err != nil {
+		return sharedDesktopLease{}, err
 	}
 	release, err := lockChatGPTDesktopHost(ctx, dir)
 	if err != nil {
@@ -510,6 +560,8 @@ func (agent *sharedDesktopAgent) bindWindow(ctx context.Context, cfg *bridgeconf
 		if err != nil || !sharedDesktopManagedCommand(string(args), sharedDesktopProfile(cfg)) {
 			return sharedDesktopLease{}, errors.New("ChatGPT is not using the managed profile; rehost it in Prism Hub")
 		}
+	} else if pid != 0 && desktopHostNeedsRehost(ctx, pid, appPath) {
+		return sharedDesktopLease{}, errors.New("ChatGPT 当前未由 Prism 托管。请在 Prism Hub 的 Codex 卡片确认接管，再打开原会话。")
 	}
 	var origin string
 	for ctx.Err() == nil {
