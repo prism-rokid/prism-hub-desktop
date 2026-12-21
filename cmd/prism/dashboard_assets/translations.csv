@@ -262,3 +262,6 @@ location.runtime_unknown,正在检测 Agent，请稍候。,Detecting Agent. Plea
 location.app_not_installed,"未安装桌面端，请先下载安装或指定安装位置。","Desktop app is not installed. Download it or choose its installation location.","デスクトップアプリがインストールされていません。ダウンロードするかインストール先を指定してください。"
 location.not_running,"已安装，尚未启动，请启动托管实例。","Installed but not running. Start a managed instance.","インストール済みですが起動していません。管理対象インスタンスを起動してください。"
 location.control_channel_unreachable,"应用已运行，但控制通道未连通，请重新托管启动。","The app is running, but its control channel is unreachable. Relaunch it under Prism.","アプリは実行中ですが制御チャネルに接続できません。Prism で再起動してください。"
+agent.open_webview,打开 WebView,Open WebView,WebView を開く
+agent.webview_opened,已打开 WebView,WebView opened,WebView を開きました
+agent.open_webview_failed,无法打开 WebView,Unable to open WebView,WebView を開けませんでした

@@ -3997,6 +3997,13 @@
       const runtimeMode = runtimeModes.includes(configuredMode)
         ? configuredMode
         : String(item.current_runtime_mode || item.default_runtime_mode || runtimeModes[0] || configuredMode);
+      const runtimeModeLabel = runtimeMode === "webview" ? "WebView" : runtimeMode;
+      const webViewAction = item.can_open_webview ? `
+        <button class="menu-action" type="button" data-open-plugin-webview="${escapeHtml(pluginId)}">
+          <i data-lucide="app-window" aria-hidden="true"></i>
+          <strong>${escapeHtml(t("agent.open_webview"))}</strong>
+        </button>
+      ` : "";
       // CDP is a Desktop-runtime health signal. Native and ACP runtimes can
       // legitimately share a desktop_app_id without requiring that app.
       const runtimeRecovery = agentRuntimeRecovery(item, data);
@@ -4112,7 +4119,7 @@
                     <strong>${escapeHtml(presentation.display_name || pluginId)}</strong>
                     ${origin}
                   </div>
-                  <span>${escapeHtml(pluginId)} · v${escapeHtml(item.version || "-")} · ${escapeHtml(runtimeMode || "-")}${updateAction}</span>
+                  <span>${escapeHtml(pluginId)} · v${escapeHtml(item.version || "-")} · ${escapeHtml(runtimeModeLabel || "-")}${updateAction}</span>
                 </div>
               </div>
               <button class="more-button" type="button" data-agent-menu="${escapeHtml(pluginId)}" aria-label="${escapeHtml(t("agent.open_actions", { name: presentation.display_name || pluginId }))}"><i data-lucide="ellipsis" aria-hidden="true"></i></button>
@@ -4141,6 +4148,7 @@
             </button>
             ${item.location ? `<button class="menu-action" type="button" data-locate-agent="${escapeHtml(pluginId)}"><i data-lucide="folder-search" aria-hidden="true"></i><strong>${t("location.action")}</strong></button>` : ""}
             ${item.location_recovery?.state === "connecting" ? `<span role="status">${t("location.connecting")}</span>` : ""}
+            ${webViewAction}
             ${managedAction}
             ${managedTerminalAction}
             ${runtimeModes.length > 1 ? `
@@ -4285,6 +4293,23 @@
       });
       document.querySelectorAll("[data-launch-desktop]").forEach((button) => {
         button.addEventListener("click", () => runDashboardAction("plugins-message", () => launchDesktopApp(button.dataset.launchDesktop)));
+      });
+      document.querySelectorAll("[data-open-plugin-webview]").forEach((button) => {
+        button.addEventListener("click", () => runDashboardAction("plugins-message", async () => {
+          button.disabled = true;
+          try {
+            const response = await fetch("/api/plugins/webview", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ plugin_id: button.dataset.openPluginWebview }),
+            });
+            const data = await response.json();
+            if (!response.ok || data.ok !== true) throw new Error(data.error || t("agent.open_webview_failed"));
+            setScopedMessage("plugins-message", t("agent.webview_opened"), "ok");
+          } finally {
+            button.disabled = false;
+          }
+        }));
       });
       document.querySelectorAll("[data-open-managed-terminal]").forEach((button) => {
         button.addEventListener("click", () => runDashboardAction("plugins-message", () => openManagedTerminal(button.dataset.openManagedTerminal)));

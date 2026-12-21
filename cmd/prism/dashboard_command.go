@@ -1498,6 +1498,7 @@ func serveDashboardUIContextWithOptions(ctx context.Context, configPath, dbPath,
 		refreshDashboardStatusCacheSoon(statusCache)
 		writeDashboardJSON(w, http.StatusOK, payload)
 	})
+	mux.HandleFunc("/api/plugins/webview", dashboardPluginWebViewHandler(configPath, openDashboardPluginWebView))
 	mux.HandleFunc("/api/plugins/terminal", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			writeDashboardError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -3887,7 +3888,9 @@ func dashboardPluginsFromDiscovered(discovered []pluginpkg.Discovered, cfg *brid
 				"runtime_modes": spec.RuntimeModes,
 			})
 		}
+		_, canOpenWebView := dashboardPluginWebViewPath(plugin.Root, currentMode, runtimeGOOS())
 		items = append(items, map[string]any{
+			"can_open_webview": canOpenWebView,
 			"plugin_id":        plugin.Manifest.ID,
 			"desktop_app_id":   desktopAppID,
 			"display_name":     plugin.Manifest.DisplayName,

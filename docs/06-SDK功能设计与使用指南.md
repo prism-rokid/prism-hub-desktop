@@ -68,6 +68,8 @@ capabilities:
 
 新增 runtime（例如以后为现有 Plugin 增加 `cli`）只需在 manifest 增加 mode/profile，并在 Plugin 内把原生行为适配到上述稳定 wire；API、Realtime、Hub 和客户端都不得按 runtime 名称增加分支。只有新增统一协议尚未定义的全新标准语义时，才需要先升级公共 schema。旧 manifest 可缺省 `runtime_operations` 以保持安装兼容；新 manifest 和脚手架必须为每个 runtime 显式声明，避免切换后沿用旧 runtime 的操作入口。
 
+macOS Plugin 可以为登录或恢复提供本地 WebView 窗口。在 manifest 的 `runtime_modes` 中声明 `webview`，并在安装包根目录放置自带的 `WebView.app`。只有一个顶层 `.app` 的安装包也可以沿用该应用的名称。Dashboard 在当前模式为 `webview` 且应用随包安装时显示 **打开 WebView**，插件自行处理窗口唤出、登录和会话状态。本地窗口入口无需等待 adapter probe。
+
 ### 2.1 命名规范
 
 新 Plugin 的 `id` 直接使用产品名，**不带 `.gateway` / `.automation` 等集成模式后缀**：
